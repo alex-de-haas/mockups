@@ -1,0 +1,133 @@
+:root {
+  font-family: Inter, "Segoe UI", system-ui, sans-serif;
+  color: #24251f;
+  background: #fdfdfb;
+  --muted: #696b64;
+  --line: #e2e3dc;
+}
+* { box-sizing: border-box }
+body, h1, h2, p { margin: 0 }
+button {
+  color: inherit;
+  font: inherit;
+  font-weight: 550;
+  background: transparent;
+  cursor: pointer;
+  border: none;
+  border-radius: 9px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  transition: background .16s, color .16s;
+}
+button:focus-visible { outline: 3px solid #3475cd; outline-offset: 3px }
+main { min-height: 100dvh; display: flex; flex-direction: column }
+header, .tools, .switch, footer, .states { display: flex; align-items: center }
+header {
+  gap: 11px;
+  padding: 18px 4.5%;
+  border-bottom: 1px solid var(--line);
+  font-size: 15px;
+  color: #585952;
+}
+header strong { font-size: 21px; letter-spacing: -.9px; color: #1d1e1b }
+.separator { color: #bebfb8; margin: 0 6px; font-size: 18px }
+section {
+  flex: 1;
+  width: min(91%, 1440px);
+  margin: 0 auto;
+  padding: clamp(24px, 4vh, 48px) 0;
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+.tools { justify-content: space-between; gap: 12px }
+h1 { font-size: clamp(24px, 2.4vw, 36px); letter-spacing: -.045em; line-height: 1.18 }
+p { color: var(--muted); line-height: 1.55; font-size: 15px; margin-top: 7px }
+.switch { background: #eeefe9; border-radius: 12px; padding: 4px }
+.switch button { width: 44px; height: 36px; color: var(--muted) }
+.switch svg { width: 20px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round }
+.switch button:hover, .states button:hover { background: #e9eae4 }
+.switch [aria-pressed=true] {
+  background: white;
+  color: #272722;
+  box-shadow: 0 1px 3px #20281f25;
+}
+.preview {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  background: #eeefe9;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  overflow: hidden;
+}
+.stage {
+  flex: 1;
+  display: grid;
+  place-items: center;
+  padding: 44px 20px;
+  background: radial-gradient(#d9dad3 .85px, transparent 1px) center/18px 18px #f6f7f3;
+}
+.mobile .stage {
+  width: min(100%,390px);
+  margin: auto;
+  box-shadow: 0 0 0 1px var(--line);
+}
+[data-phase=offline] { --accent: #ff763f; --wash: #fff1e9 }
+[data-phase=connecting] { --accent: #df9c24; --wash: #fff5d8 }
+[data-phase=online] { --accent: #24aa7b; --wash: #e6f8ef }
+.card {
+  width: min(100%,410px);
+  padding: 36px clamp(20px,4vw,44px);
+  text-align: center;
+  background: white;
+  border: 1px solid #e6e6e0;
+  border-radius: 23px;
+  box-shadow: 0 3px 6px #393b3006, 0 14px 36px -12px #393b3022;
+}
+.art { width: min(205px, 100%); margin-bottom: 18px }
+.art g { transition: transform .3s ease }
+[data-phase=online] .socket { transform: translate(19px, 7px) }
+[data-phase=online] .plug { transform: translate(-19px, -7px) }
+h2 { font-size: clamp(22px,2vw,26px); line-height: 1.25; letter-spacing: -.04em }
+.card p { max-width: 32ch; margin: 10px auto 26px; min-height: 3.1em; text-wrap: balance }
+.action { background: #282922; color: white; font-size: 15px; padding: 14px 23px; border-radius: 12px }
+.action:enabled:hover { background: #45483c }
+.action:disabled { background: #4a4b43; cursor: wait }
+.action:disabled svg { animation: spin 1s linear infinite reverse }
+@keyframes spin { to { transform: rotate(360deg) } }
+footer {
+  justify-content: center;
+  gap: 24px;
+  flex-wrap: wrap;
+  padding: 15px;
+  border-top: 1px solid var(--line);
+  background: white;
+  font-size: 14px;
+  color: var(--muted);
+}
+.states { gap: 4px }
+.states button { padding: 11px 15px; white-space: nowrap }
+.states button[aria-pressed=true] { color: #24251f; background: var(--wash) }
+.states i { width: 8px; height: 8px; background: var(--accent); border-radius: 50% }
+.notice { padding: 20vh 24px; display: grid; place-items: center; gap: 1em }
+@media (max-width: 650px) {
+  header { padding-block: 12px }
+  section { gap: 16px }
+  .tools { align-items: flex-start }
+  .tools p { font-size: 14px }
+  .stage { padding: 28px 12px }
+  .card { padding: 25px 16px }
+  .art { width: 160px }
+  footer { padding: 10px 4px }
+  footer span { display: none }
+  .states { flex-wrap: wrap; justify-content: center }
+  .states button { font-size: 13px; padding: 12px 8px; gap: 5px }
+}
+@media (max-width: 430px) { .switch { display: none } }
+@media (prefers-reduced-motion: reduce) {
+  .art g, button { transition: none }
+  .action:disabled svg { animation: none }
+}
