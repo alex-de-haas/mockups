@@ -2,7 +2,11 @@
   "schemaVersion": "app.0.1",
   "id": "haas.mockups",
   "name": "Mockups",
-  "version": "0.1.1",
+  "version": "0.2.1",
+  "corePermissions": ["apps.read"],
+  "interfaces": {
+    "mcp": [{ "key": "default", "endpoint": "http", "path": "/api/mcp" }]
+  },
   "runtimeProfiles": [
     {
       "key": "dev",

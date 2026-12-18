@@ -1,0 +1,238 @@
+[
+  {
+    "name": "mockups_find",
+    "description": "Search your Mockups library by project and title. Also returns available projects.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "appId": {
+          "type": "string",
+          "description": "Installed Hosty app id, or common"
+        },
+        "query": {
+          "type": "string"
+        }
+      },
+      "required": [],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "mockups_get",
+    "description": "Inspect versions, disk use and hints. Supply version for the file list and path to read one file (UTF-8 or base64).",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Mockup id returned by find or publish"
+        },
+        "version": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "Exact version number"
+        },
+        "path": {
+          "type": "string"
+        },
+        "discard": {
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "description": "Estimate bytes freed by discarding these temporary variants."
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "mockups_publish",
+    "description": "Publish a new temporary variant. Provide html OR zipBase64 (index.html at root). For a new card provide title and appId. For an existing card provide id. Return the exact version link to the user.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "requestId": {
+          "type": "string",
+          "description": "Unique request UUID. Repeat unchanged on connection loss."
+        },
+        "expectedRevision": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Observed mockup revision. Use zero only for creation."
+        },
+        "id": {
+          "type": "string",
+          "description": "Mockup id returned by find or publish"
+        },
+        "appId": {
+          "type": "string",
+          "description": "Installed Hosty app id, or common"
+        },
+        "title": {
+          "type": "string"
+        },
+        "label": {
+          "type": "string",
+          "description": "Short description of this variant"
+        },
+        "html": {
+          "type": "string"
+        },
+        "zipBase64": {
+          "type": "string"
+        },
+        "manifest": {
+          "type": "object",
+          "description": "Optional mockup.json with hint, cover, screens [{id,title,path,states:[{id,title,path}]}]"
+        }
+      },
+      "required": [
+        "requestId",
+        "expectedRevision",
+        "label"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "mockups_accept",
+    "description": "Only after explicit approval of this version. Permanently delete all other variants AND the former main version.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "requestId": {
+          "type": "string",
+          "description": "Unique request UUID. Repeat unchanged on connection loss."
+        },
+        "expectedRevision": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Observed mockup revision. Use zero only for creation."
+        },
+        "id": {
+          "type": "string",
+          "description": "Mockup id returned by find or publish"
+        },
+        "version": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "Exact version number"
+        }
+      },
+      "required": [
+        "requestId",
+        "expectedRevision",
+        "id",
+        "version"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": true,
+      "idempotentHint": true,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "mockups_cancel",
+    "description": "Discard ALL temporary variants of this mockup only. Keep the main version. Requires an explicit request.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "requestId": {
+          "type": "string",
+          "description": "Unique request UUID. Repeat unchanged on connection loss."
+        },
+        "expectedRevision": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Observed mockup revision. Use zero only for creation."
+        },
+        "id": {
+          "type": "string",
+          "description": "Mockup id returned by find or publish"
+        }
+      },
+      "required": [
+        "requestId",
+        "expectedRevision",
+        "id"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": true,
+      "idempotentHint": true,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "mockups_discard",
+    "description": "Discard only the explicitly rejected temporary variants. The main version is protected.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "requestId": {
+          "type": "string",
+          "description": "Unique request UUID. Repeat unchanged on connection loss."
+        },
+        "expectedRevision": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Observed mockup revision. Use zero only for creation."
+        },
+        "id": {
+          "type": "string",
+          "description": "Mockup id returned by find or publish"
+        },
+        "versions": {
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "minItems": 1,
+          "uniqueItems": true
+        }
+      },
+      "required": [
+        "requestId",
+        "expectedRevision",
+        "id",
+        "versions"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": true,
+      "idempotentHint": true,
+      "openWorldHint": false
+    }
+  }
+]

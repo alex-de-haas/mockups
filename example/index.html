@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="ru"><meta charset="utf-8"><title>Потеря соединения</title>
+<style>
+*{box-sizing:border-box}body{display:grid;place-items:center;margin:0;min-height:100vh;background:#f4f3f0;color:#242422;font:15px/1.5 system-ui;--accent:#fa7033;--wash:#fff2e8}
+article{width:min(90vw,390px);text-align:center;padding:32px 26px;background:white;border-radius:22px;border:1px solid #e3e1dc;box-shadow:0 12px 30px #4b3b2009}
+svg{max-width:65%;width:205px}h2{font-size:22px;margin:12px 0 6px}p{color:#686865;margin:0 auto 26px;max-width:290px}
+button{color:white;background:#292925;border:none;font:600 14px system-ui;border-radius:10px;padding:13px 20px;cursor:pointer}
+button:disabled{opacity:.6;cursor:progress}button:hover{background:#41413d}
+.online{--accent:#238269;--wash:#e4f8ef}.online .plug{transform:translateX(-20px)}.online .socket{transform:translateX(20px)}.online svg>path{display:none}
+</style>
+<article><svg class="art" viewBox="0 0 220 108" aria-hidden="true" fill="none" stroke="currentColor"
+    stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
+    <circle cx="110" cy="54" r="52" stroke="none" fill="var(--wash)" />
+    <g class="socket">
+      <path d="M5 74h11c19 0 13-27 31-27h13" />
+      <path d="M55 39h10v16H55z" fill="#fff" />
+      <path d="M79 29h7v36h-7a17 17 0 0 1-17-17v-2a17 17 0 0 1 17-17Z" fill="#fff"/>
+      <rect x="81" y="26" width="9" height="42" rx="4" fill="var(--accent)" />
+      <path d="M72 40q-3 3-3 8"/>
+    </g>
+    <g class="plug">
+      <path d="M215 34h-11c-19 0-13 27-31 27h-13" />
+      <path d="M165 53h-10v16h10zM135 50h-17a4 4 0 0 0 0 8h17zM135 65h-17a4 4 0 0 0 0 8h17z" fill="#fff"/>
+      <path d="M139 43h-7v36h7a17 17 0 0 0 17-17v-2a17 17 0 0 0-17-17Z" fill="#fff" />
+      <rect x="128" y="40" width="9" height="42" rx="4" fill="var(--accent)" />
+      <path d="M146 54q3 3 3 8" />
+    </g>
+    <path d="m103 32 5-12m7 18 10-7m-17 49-6 10m-3-18-8 7" stroke="var(--accent)" stroke-width="3.5"/>
+  </svg>
+<div aria-live="polite"><h2>Связь прервана</h2><p>Сервер не отвечает. Проверьте подключение к интернету.</p></div>
+<button>Повторить попытку</button></article>
+<script>
+const button = document.querySelector("button");
+function show(state) {
+  const connecting = state === "connecting", online = state === "online";
+  document.body.className = state;
+  if (state === "offline") {
+    document.querySelector("h2").textContent="Связь прервана";
+    document.querySelector("p").textContent="Сервер не отвечает. Проверьте подключение к интернету.";
+    button.textContent="Повторить попытку"; return;
+  }
+  document.querySelector("h2").textContent = online ? "Связь восстановлена" : "Подключаемся…";
+  document.querySelector("p").textContent = online ? "Сервер снова доступен. Можно продолжить работу." : "Проверяем связь с сервером. Подождите пару секунд.";
+  button.textContent = online ? "Начать заново" : "Подключение…";
+  button.disabled = connecting;
+}
+button.onclick = () => {
+  if (document.body.className === "online") { show("offline"); return }
+  show("connecting");
+  setTimeout(() => show("online"),1400);
+};
+const initial = new URLSearchParams(window.mockup?.search).get("phase");
+if (initial === "connecting" || initial === "online") show(initial);
+</script></html>

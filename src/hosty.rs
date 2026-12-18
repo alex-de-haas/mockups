@@ -10,14 +10,14 @@ use serde::Deserialize;
 use serde_json::{Value, json};
 use std::{env, time::Duration};
 
-const APP_ID: &str = "haas.mockups";
+pub(crate) const APP_ID: &str = "haas.mockups";
 const COOKIE: &str = "mockups_hosty_identity";
 
 #[derive(Clone)]
 pub struct Core {
     client: Client,
     origin: String,
-    public_origin: String,
+    pub(crate) public_origin: String,
     service_token: String,
 }
 
@@ -66,7 +66,7 @@ impl Failure {
                 header::SET_COOKIE,
                 format!("{COOKIE}=; HttpOnly; Path=/; Max-Age=0")
                     .parse()
-                    .unwrap(),
+                    .expect("static cookie attributes are valid"),
             );
         }
         response
@@ -98,13 +98,16 @@ impl Core {
         };
         let service_token =
             env::var("HOSTY_APP_SERVICE_TOKEN").expect("Missing Hosty service token");
-        assert!(!service_token.trim().is_empty());
+        assert!(
+            !service_token.trim().is_empty(),
+            "Empty Hosty service token"
+        );
         Self {
             client: Client::builder()
                 .redirect(redirect::Policy::none())
                 .timeout(Duration::from_secs(3))
                 .build()
-                .unwrap(),
+                .expect("valid HTTP client settings"),
             origin: origin("HOSTY_CORE_ORIGIN"),
             public_origin: origin("HOSTY_CORE_PUBLIC_ORIGIN"),
             service_token,
@@ -161,9 +164,9 @@ impl Core {
 fn identity(data: &Value) -> Result<Value> {
     if data["active"] != true
         || data["appId"] != APP_ID
-        || !data["userId"]
+        || data["userId"]
             .as_str()
-            .is_some_and(|id| !id.trim().is_empty())
+            .is_none_or(|id| id.trim().is_empty())
     {
         return Err(Failure::Unavailable);
     }
@@ -197,6 +200,90 @@ fn credential(headers: &HeaderMap) -> Option<&str> {
 pub struct Session {
     identity: Value,
     token: String,
+}
+
+impl Session {
+    pub(crate) fn owner(&self) -> &str {
+        self.identity["userId"]
+            .as_str()
+            .expect("validated session user")
+    }
+
+    pub(crate) fn role(&self) -> Option<&str> {
+        self.identity["hostRole"].as_str()
+    }
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct Actor {
+    pub(crate) sub: String,
+    pub(crate) role: Option<String>,
+    pub(crate) scopes: Vec<String>,
+    pub(crate) caller_app_id: Option<String>,
+}
+
+impl Core {
+    pub(crate) async fn mcp_actor(&self, headers: &HeaderMap, tool: Option<&str>) -> Result<Actor> {
+        let token = headers
+            .get(header::AUTHORIZATION)
+            .and_then(|v| v.to_str().ok())
+            .and_then(|v| v.strip_prefix("Bearer "))
+            .filter(|s| !s.trim().is_empty())
+            .ok_or(Failure::Absent)?;
+        let mut query = json!({"purpose":"mcp", "token":token});
+        if let Some(name) = tool {
+            query["tool"] = json!(name);
+        }
+        let data = self
+            .request(
+                &format!("/api/internal/apps/{APP_ID}/token/introspect"),
+                Some(&query),
+                None,
+            )
+            .await?;
+        if data["active"] == false {
+            return Err(Failure::Absent);
+        }
+        if data["active"] != true || data.get("appId").is_some_and(|id| id != APP_ID) {
+            return Err(Failure::Unavailable);
+        }
+        let actor: Actor = serde_json::from_value(data).map_err(|_| Failure::Unavailable)?;
+        if actor.sub.trim().is_empty() {
+            return Err(Failure::Unavailable);
+        }
+        Ok(actor)
+    }
+
+    pub(crate) async fn directory(&self, role: Option<&str>) -> Option<Vec<crate::store::Project>> {
+        let response = self
+            .request(
+                &format!("/api/internal/apps/{APP_ID}/app-directory"),
+                None,
+                None,
+            )
+            .await
+            .ok()?;
+        let roster = response.get("apps").unwrap_or(&response).as_array()?;
+        let mut projects = Vec::new();
+        for app in roster {
+            let id = app["id"].as_str()?;
+            if id != APP_ID && role != Some("host.admin") {
+                continue;
+            }
+            let icon_url = app["iconUrl"].as_str().and_then(|path| {
+                let url = Url::parse(&self.public_origin).ok()?.join(path).ok()?;
+                (url.origin().ascii_serialization() == self.public_origin).then(|| url.to_string())
+            });
+            projects.push(crate::store::Project {
+                app_id: id.to_owned(),
+                name: app["displayName"].as_str()?.to_owned(),
+                installation_id: app["installationId"].as_str().map(str::to_owned),
+                icon_url,
+            });
+        }
+        Some(projects)
+    }
 }
 
 impl FromRequestParts<Core> for Session {

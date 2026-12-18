@@ -5,8 +5,25 @@ use axum::{
 };
 use tower::ServiceExt;
 
+mod workflow;
+
 async fn fixture() -> Router {
     let mock = Router::new()
+        .route("/api/internal/apps/haas.mockups/app-directory",get(async || Json(json!([
+            {"id":"haas.mockups","displayName":"Mockups","installationId":"abc"},
+            {"id":"private.project","displayName":"Private"}
+        ]))))
+        .route("/api/internal/apps/haas.mockups/token/introspect",post(async |headers:HeaderMap,Json(data):Json<Value>| {
+            assert_eq!(headers[header::AUTHORIZATION],"Bearer test-only");
+            assert_eq!(data["purpose"],"mcp");
+            let auth=match data["token"].as_str() {
+                Some("agent"|"another") => json!({"active":true,"sub":if data["token"]=="agent" {"test"} else {"another"},"role":"host.user","scopes":["mcp:read","mcp:invoke"],"callerAppId":"test.agent"}),
+                Some("readonly") => json!({"active":true,"sub":"test","scopes":["mcp:read"],"callerAppId":"test.agent"}),
+                Some("no-caller")=> json!({"active":true,"sub":"test","scopes":["mcp:read","mcp:invoke"]}),
+                _=>json!({"active":false})
+            };
+            Json(auth)
+        }))
         .route("/api/auth/apps/protocol", get(async || Json(json!({"version":2}))))
         .route("/api/auth/apps/token", post(async |Json(data): Json<Value>| {
             assert_eq!(data["code"], "example");
@@ -17,6 +34,7 @@ async fn fixture() -> Router {
             assert_eq!(headers[header::AUTHORIZATION],"Bearer test-only");
             match data["accessToken"].as_str() {
                 Some("example-valid") => Json(json!({"active":true,"userId":"test","appId":APP_ID,"hostRole":"host.user","activityRequired":true})).into_response(),
+                Some("admin") => Json(json!({"active":true,"userId":"admin","appId":APP_ID,"hostRole":"host.admin"})).into_response(),
                 Some("forbidden") => StatusCode::FORBIDDEN.into_response(),
                 Some("offline") => StatusCode::BAD_GATEWAY.into_response(),
                 _ => StatusCode::UNAUTHORIZED.into_response()
@@ -25,12 +43,17 @@ async fn fixture() -> Router {
     let socket = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
     let origin = format!("http://{}", socket.local_addr().unwrap());
     tokio::spawn(async move { axum::serve(socket, mock).await.unwrap() });
-    crate::app(Core {
-        client: Client::new(),
-        origin,
-        public_origin: "https://core.example.test".to_owned(),
-        service_token: "test-only".to_owned(),
-    })
+    let path = std::env::temp_dir().join(format!("mockups-{}", origin.rsplit(':').next().unwrap()));
+    crate::app(
+        Core {
+            client: Client::new(),
+            origin,
+            public_origin: "https://core.example.test".to_owned(),
+            service_token: "test-only".to_owned(),
+        },
+        crate::store::Store::open(&path, 1024 * 1024).unwrap(),
+        "https://mockups.example.test".into(),
+    )
 }
 
 async fn read(response: Response) -> Value {
@@ -76,8 +99,9 @@ async fn bearer_overrides_old_cookie_and_identity_keeps_recovery_metadata() {
         assert_eq!(response.status(), 200);
         let value = read(response).await;
         if path == "/api/catalog" {
-            assert_eq!(value["group"], "Общее");
-            assert_eq!(value["items"][0]["id"], "connection");
+            assert_eq!(value["items"][0]["project"]["name"], "Общее");
+            assert_eq!(value["items"][0]["title"], "Потеря соединения");
+            assert_eq!(value["projects"].as_array().unwrap().len(), 1);
         } else {
             assert_eq!(value["status"], "active");
             assert_eq!(value["activityRequired"], true);
