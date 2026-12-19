@@ -42,3 +42,27 @@ jobs:
       - run: npm test
       - run: npm run test:browser
       - run: npm run build
+
+  docker:
+    name: Docker
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: docker build -t mockups:ci .
+      - run: sh scripts/smoke-image.sh mockups:ci
+
+  ci-required:
+    name: ci-required
+    needs: [rust, web, docker]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - name: Require all checks for this commit
+        env:
+          RUST_RESULT: ${{ needs.rust.result }}
+          WEB_RESULT: ${{ needs.web.result }}
+          DOCKER_RESULT: ${{ needs.docker.result }}
+        run: test "$RUST_RESULT/$WEB_RESULT/$DOCKER_RESULT" = success/success/success

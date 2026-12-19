@@ -11,14 +11,10 @@ import {
   type Project,
 } from "./model";
 import { buildFrame } from "./frame";
+import icon from "../assets/icon.svg";
 
 export function Mark({ className }: { className?: string }) {
-  return (
-    <svg className={className} width="36" height="36" viewBox="0 0 34 34" fill="none" aria-hidden="true">
-      <rect width="34" height="34" rx="10" fill="#222321" />
-      <path d="M7 24V10l9 7 10-8v15h-4V17l-6 5-5-4v6z" fill="#ff8045" />
-    </svg>
-  );
+  return <img className={className} width="36" height="36" src={icon} alt="" />;
 }
 
 export function Notice({

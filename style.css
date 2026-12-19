@@ -439,7 +439,7 @@
       display: flex;
     }
     .back span,
-    .back svg:not(.lucide),
+    .back img,
     .bar .crumb,
     .sidebar,
     .panel {
