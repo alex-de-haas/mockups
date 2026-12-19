@@ -4,5 +4,11 @@ node_modules/
 !.env.example
 data/
 cache/
+.cache/
+target/
+*.log
+coverage/
+test-results/
+playwright-report/
 dist/
 .DS_Store

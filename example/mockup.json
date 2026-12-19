@@ -1,0 +1,13 @@
+{
+  "hint": "Нажмите «Повторить попытку». Через 1,4 секунды карточка покажет успешное подключение. Это имитация, текущая сессия Hosty не изменится.",
+  "screens": [
+    {
+      "id": "connection", "title": "Соединение", "path": "index.html",
+      "states": [
+        {"id":"offline","title":"Нет связи","path":"index.html"},
+        {"id":"connecting","title":"Подключение","path":"index.html?phase=connecting"},
+        {"id":"online","title":"На связи","path":"index.html?phase=online"}
+      ]
+    }
+  ]
+}

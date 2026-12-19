@@ -2,7 +2,11 @@
   "schemaVersion": "app.0.1",
   "id": "haas.mockups",
   "name": "Mockups",
-  "version": "0.1.0",
+  "version": "0.2.1",
+  "corePermissions": ["apps.read"],
+  "interfaces": {
+    "mcp": [{ "key": "default", "endpoint": "http", "path": "/api/mcp" }]
+  },
   "runtimeProfiles": [
     {
       "key": "dev",
@@ -19,8 +23,8 @@
         "dev": {
           "type": "docker",
           "image": {
-            "repository": "node",
-            "tag": "24-bookworm-slim"
+            "repository": "rust",
+            "tag": "1-bookworm"
           },
           "artifact": "source",
           "sourceMount": {
@@ -28,12 +32,15 @@
             "target": "/workspace",
             "mode": "ro",
             "caches": [
-              "node_modules"
+              "node_modules",
+              "cache",
+              "dist",
+              "target"
             ]
           },
           "workingDirectory": ".",
-          "setup": "npm install --ignore-scripts --no-audit --no-fund --package-lock=false",
-          "command": "node --import tsx --watch server.ts",
+          "setup": "sh scripts/setup.sh",
+          "command": "exec ./target/debug/mockups",
           "ports": [
             {
               "key": "http",
@@ -44,8 +51,8 @@
           ],
           "healthcheck": {
             "type": "exec",
-            "command": "node -e \u0022fetch(\u0027http://127.0.0.1:3000/healthz\u0027).then(r=\u003Eprocess.exit(r.ok?0:1)).catch(()=\u003Eprocess.exit(1))\u0022",
-            "gracePeriodSeconds": 90,
+            "command": "curl -fsS http://127.0.0.1:3000/healthz",
+            "gracePeriodSeconds": 300,
             "intervalSeconds": 10,
             "timeoutSeconds": 5,
             "retries": 3
