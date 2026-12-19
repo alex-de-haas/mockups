@@ -50,8 +50,8 @@ export function buildFrame(files: Bundle, entry: string, staticPreview = false) 
       /url\(\s*(['"]?)([^'")]+)\1\s*\)/gi,
       (_, _quote, path) => "url(" + JSON.stringify(resource(path.trim(), from)) + ")",
     );
-  const doc = document.implementation.createHTMLDocument("");
-  doc.documentElement.innerHTML = decode(page.name);
+  // Parsing a fragment inside <html> would discard root attributes such as dir and class.
+  const doc = new DOMParser().parseFromString(decode(page.name), "text/html");
   doc.querySelectorAll("base,meta[http-equiv],iframe,frame,object,embed").forEach((node) => node.remove());
   for (const link of doc.querySelectorAll("link")) {
     const target = localPath(link.getAttribute("href") ?? "", page.name);
@@ -70,23 +70,40 @@ export function buildFrame(files: Bundle, entry: string, staticPreview = false) 
       node.setAttribute(attr, resource(node.getAttribute(attr)!));
   }
   for (const node of doc.querySelectorAll("[srcset]")) node.removeAttribute("srcset");
+  const charset = doc.createElement("meta");
+  charset.setAttribute("charset", "utf-8");
+  const csp = doc.createElement("meta");
+  csp.httpEquiv = "Content-Security-Policy";
+  csp.content = staticPreview
+    ? policy.replace("script-src 'unsafe-inline' data:", "script-src 'none'")
+    : policy;
+  const referrer = doc.createElement("meta");
+  referrer.name = "referrer";
+  referrer.content = "no-referrer";
   if (staticPreview) {
     doc.querySelectorAll("script").forEach((s) => s.remove());
-    return (
-      '<!doctype html><meta http-equiv="Content-Security-Policy" content="' +
-      policy.replace("script-src 'unsafe-inline' data:", "script-src 'none'") +
-      '">' +
-      doc.head.innerHTML +
-      doc.body.outerHTML
-    );
+  } else {
+    const script = doc.createElement("script");
+    script.textContent = bridgeScript(files, page, decode);
+    doc.head.prepend(script);
   }
+  // Apply the policy before the bridge and any user-supplied content in either mode.
+  doc.head.prepend(charset, csp, referrer);
+  return "<!doctype html>" + doc.documentElement.outerHTML;
+}
+
+function bridgeScript(
+  files: Bundle,
+  page: NonNullable<ReturnType<typeof localPath>>,
+  decode: (name: string) => string,
+) {
   const data = Object.fromEntries(
     Object.keys(files)
       .filter((name) => name.endsWith(".json"))
       .map((name) => [name, decode(name)]),
   );
   const options = JSON.stringify({ ...page, data }).replaceAll("<", "\\u003c");
-  const bridge = `
+  return `{
     for (const key of ["RTCPeerConnection","webkitRTCPeerConnection","RTCIceGatherer","WebTransport"]) {
       Object.defineProperty(window,key,{value:undefined,writable:false,configurable:false});
     }
@@ -100,16 +117,5 @@ export function buildFrame(files: Bundle, entry: string, staticPreview = false) 
       event.preventDefault();
       navigateToPage(path);
     },true);
-  `;
-  return (
-    '<!doctype html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="' +
-    policy +
-    '"><meta name="referrer" content="no-referrer"><script>{' +
-    bridge +
-    "}</script>" +
-    doc.head.innerHTML +
-    "</head>" +
-    doc.body.outerHTML +
-    "</html>"
-  );
+  }`;
 }

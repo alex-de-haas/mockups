@@ -45,10 +45,13 @@ Node.js 24 и Rust с edition 2024, rustfmt и Clippy. Отдельная ком
 ```sh
 npm ci --ignore-scripts
 npm test
+npm run test:browser
 npm run build
 cargo fmt --check
 cargo clippy --locked --all-targets --all-features -- -D warnings
 cargo test --locked
 ```
+
+Для `npm run test:browser` нужен установленный Edge в Windows или Chrome в Linux и macOS. Путь к исполняемому файлу можно задать в `MOCKUPS_BROWSER`. Тест запускает обложку и интерактивный макет на локальных данных без входа в Hosty.
 
 Проверьте вход по ссылке в новой вкладке, смену ширины, «Повторить попытку», сброс и подсказку. В отдельной учётной записи чужая ссылка не должна давать доступ. Для проверки агента опубликуйте два временных варианта, зафиксируйте первый и убедитесь, что вторая ссылка больше не открывается.
