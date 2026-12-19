@@ -108,6 +108,50 @@ async fn separate_owners_and_purpose_bound_scopes() {
 }
 
 #[tokio::test]
+async fn project_retries_replay_the_owners_receipt_before_directory_lookup() {
+    use std::sync::{
+        Arc,
+        atomic::{AtomicUsize, Ordering},
+    };
+    let lookups = Arc::new(AtomicUsize::new(0));
+    let counter = Arc::clone(&lookups);
+    let app = fixture_with_directory(get(async move || {
+        match counter.fetch_add(1, Ordering::SeqCst) {
+            0 => Json(json!([{"id": APP_ID, "displayName": "Mockups"}])).into_response(),
+            1 => StatusCode::SERVICE_UNAVAILABLE.into_response(),
+            _ => Json(json!([])).into_response(),
+        }
+    }))
+    .await;
+    let mut args = first();
+    args["appId"] = json!(APP_ID);
+    let receipt = call(&app, "agent", "publish", args.clone()).await;
+    assert_eq!(receipt["published"], 1);
+    assert_eq!(call(&app, "agent", "publish", args.clone()).await, receipt);
+    let mut changed = args.clone();
+    changed["title"] = json!("Another title");
+    assert_eq!(
+        call(&app, "agent", "publish", changed).await["isError"],
+        true
+    );
+    assert_eq!(
+        call(&app, "readonly", "publish", args.clone()).await["isError"],
+        true
+    );
+    assert_eq!(lookups.load(Ordering::SeqCst), 1);
+
+    // Another owner must check the directory. It now fails, then loses the app.
+    for _ in 0..2 {
+        assert_eq!(
+            call(&app, "another", "publish", args.clone()).await["isError"],
+            true
+        );
+        assert_eq!(call(&app, "agent", "publish", args.clone()).await, receipt);
+    }
+    assert_eq!(lookups.load(Ordering::SeqCst), 3);
+}
+
+#[tokio::test]
 async fn discard_rejects_duplicate_numbers() {
     let app = fixture().await;
     let created = call(&app, "agent", "publish", first()).await;

@@ -138,20 +138,23 @@ impl Version {
     }
 }
 
-impl Command {
-    fn previous_receipt(&self, db: &Connection, owner: &str) -> Result<Option<Receipt>> {
+impl Receipt {
+    fn lookup(
+        db: &Connection,
+        owner: &str,
+        request_id: &str,
+        fingerprint: &str,
+    ) -> Result<Option<Self>> {
         let previous = db
             .query_row(
                 "SELECT fingerprint, result FROM receipts WHERE owner=? AND request_id=?",
-                params![owner, self.request_id],
+                params![owner, request_id],
                 |row| Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?)),
             )
             .optional()?;
         match previous {
             None => Ok(None),
-            Some((hash, result)) if hash == self.fingerprint => {
-                Ok(Some(serde_json::from_str(&result)?))
-            }
+            Some((hash, result)) if hash == fingerprint => Ok(Some(serde_json::from_str(&result)?)),
             Some(_) => Err(Error::Conflict),
         }
     }
@@ -391,9 +394,19 @@ impl Library {
         Ok((name.clone(), load_blob(&self.root.join(&item.id), blob)?))
     }
 
+    pub(crate) fn previous_receipt(
+        &self,
+        owner: &str,
+        request_id: &str,
+        fingerprint: &str,
+    ) -> Result<Option<Receipt>> {
+        Receipt::lookup(&self.db, owner, request_id, fingerprint)
+    }
+
     pub(crate) fn apply(&mut self, owner: &str, cmd: Command) -> Result<Receipt> {
         let tx = self.db.transaction()?;
-        if let Some(receipt) = cmd.previous_receipt(&tx, owner)? {
+        // A concurrent retry may have committed while the caller was resolving its project.
+        if let Some(receipt) = Receipt::lookup(&tx, owner, &cmd.request_id, &cmd.fingerprint)? {
             return Ok(receipt);
         }
         let (mut item, change) = match (cmd.id, cmd.change) {

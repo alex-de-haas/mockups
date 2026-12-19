@@ -8,11 +8,18 @@ use tower::ServiceExt;
 mod workflow;
 
 async fn fixture() -> Router {
-    let mock = Router::new()
-        .route("/api/internal/apps/haas.mockups/app-directory",get(async || Json(json!([
+    fixture_with_directory(get(async || {
+        Json(json!([
             {"id":"haas.mockups","displayName":"Mockups","installationId":"abc"},
             {"id":"private.project","displayName":"Private"}
-        ]))))
+        ]))
+    }))
+    .await
+}
+
+async fn fixture_with_directory(directory: axum::routing::MethodRouter) -> Router {
+    let mock = Router::new()
+        .route("/api/internal/apps/haas.mockups/app-directory", directory)
         .route("/api/internal/apps/haas.mockups/token/introspect",post(async |headers:HeaderMap,Json(data):Json<Value>| {
             assert_eq!(headers[header::AUTHORIZATION],"Bearer test-only");
             assert_eq!(data["purpose"],"mcp");

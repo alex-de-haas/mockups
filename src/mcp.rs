@@ -2,7 +2,7 @@ use crate::{
     bundle::{Bundle, Manifest},
     describe,
     hosty::{Actor, Core, Failure},
-    store::{self, Change, Command, Error, Library, Project, Result, Store},
+    store::{self, Change, Command, Error, Library, Project, Receipt, Result, Store},
 };
 use axum::{
     Extension, Json,
@@ -187,9 +187,12 @@ struct Mutation {
     manifest: Option<Manifest>,
 }
 
-fn command(name: &str, args: Value, projects: Option<Vec<Project>>) -> Result<Command> {
-    let fingerprint = store::hash(&serde_json::to_vec(&(name, &args))?);
-    let m: Mutation = parse(args)?;
+fn command(
+    name: &str,
+    m: Mutation,
+    fingerprint: String,
+    projects: Option<Vec<Project>>,
+) -> Result<Command> {
     if !(16..=80).contains(&m.request_id.len())
         || !m
             .request_id
@@ -281,32 +284,65 @@ async fn execute(
     args: Value,
     origin: String,
 ) -> Result<Value> {
-    let projects =
-        if name == "mockups_find" || (name == "mockups_publish" && args.get("appId").is_some()) {
-            core.directory(actor.role.as_deref()).await
-        } else {
-            None
-        };
     let owner = actor.sub;
-    db.run(move |lib| match name.as_str() {
+    match name.as_str() {
         "mockups_find" => {
-            let items = find(lib, &owner, parse(args)?, &origin)?;
-            Ok(json!({"projects": projects, "items": items}))
+            let projects = core.directory(actor.role.as_deref()).await;
+            return db
+                .run(move |lib| {
+                    let items = find(lib, &owner, parse(args)?, &origin)?;
+                    Ok(json!({"projects": projects, "items": items}))
+                })
+                .await;
         }
-        "mockups_get" => get(lib, &owner, parse(args)?, &origin),
-        _ => {
-            let cmd = command(&name, args, projects)?;
-            let receipt = lib.apply(&owner, cmd)?;
-            let url = format!("{origin}/m/{}", receipt.id);
-            let mut result = serde_json::to_value(&receipt)?;
-            if !receipt.remaining.is_empty() {
-                result["url"] = json!(url);
-                if let Some(n) = receipt.published {
-                    result["versionUrl"] = json!(format!("{url}/v/{n}"));
-                }
-            }
-            Ok(result)
+        "mockups_get" => {
+            return db
+                .run(move |lib| get(lib, &owner, parse(args)?, &origin))
+                .await;
         }
+        _ => {}
+    }
+
+    // Hash potentially large uploads off the async executor, without holding the library lock.
+    let (name, mutation, fingerprint) = tokio::task::spawn_blocking(move || -> Result<_> {
+        let fingerprint = store::hash(&serde_json::to_vec(&(&name, &args))?);
+        Ok((name, parse::<Mutation>(args)?, fingerprint))
     })
     .await
+    .map_err(|_| Error::Storage)??;
+
+    let projects = if name == "mockups_publish"
+        && mutation.app_id.as_deref().is_some_and(|id| id != "common")
+    {
+        let user = owner.clone();
+        let request_id = mutation.request_id.clone();
+        let hash = fingerprint.clone();
+        let saved = db
+            .run(move |lib| lib.previous_receipt(&user, &request_id, &hash))
+            .await?;
+        if let Some(receipt) = saved {
+            return receipt_links(&receipt, &origin);
+        }
+        core.directory(actor.role.as_deref()).await
+    } else {
+        None
+    };
+    db.run(move |lib| {
+        let cmd = command(&name, mutation, fingerprint, projects)?;
+        let receipt = lib.apply(&owner, cmd)?;
+        receipt_links(&receipt, &origin)
+    })
+    .await
+}
+
+fn receipt_links(receipt: &Receipt, origin: &str) -> Result<Value> {
+    let mut result = serde_json::to_value(receipt)?;
+    if !receipt.remaining.is_empty() {
+        let url = format!("{origin}/m/{}", receipt.id);
+        result["url"] = json!(url);
+        if let Some(n) = receipt.published {
+            result["versionUrl"] = json!(format!("{url}/v/{n}"));
+        }
+    }
+    Ok(result)
 }
