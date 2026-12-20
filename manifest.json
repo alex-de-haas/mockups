@@ -3,7 +3,7 @@
   "id": "haas.mockups",
   "name": "Mockups",
   "description": "Смотрите интерактивные макеты из чата, переключайте состояния экранов и сравнивайте версии на разных устройствах.",
-  "version": "0.3.1",
+  "version": "0.4.0",
   "source": {
     "type": "git",
     "repository": "https://github.com/alex-de-haas/mockups.git",
@@ -50,7 +50,7 @@
           "type": "docker",
           "image": {
             "repository": "ghcr.io/alex-de-haas/mockups",
-            "tag": "0.3.1"
+            "tag": "0.4.0"
           },
           "ports": [
             {

@@ -23,6 +23,9 @@ example/**
 web/**
 !web/*.ts
 !web/*.tsx
+!web/fonts/
+!web/fonts/*.woff2
+!web/fonts/OFL.txt
 !assets/
 assets/**
 !assets/icon.svg

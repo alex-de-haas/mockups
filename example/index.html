@@ -1,12 +1,81 @@
 <!doctype html>
 <html lang="ru"><meta charset="utf-8"><title>Потеря соединения</title>
 <style>
-*{box-sizing:border-box}body{display:grid;place-items:center;margin:0;min-height:100vh;background:#f4f3f0;color:#242422;font:15px/1.5 system-ui;--accent:#fa7033;--wash:#fff2e8}
-article{width:min(90vw,390px);text-align:center;padding:32px 26px;background:white;border-radius:22px;border:1px solid #e3e1dc;box-shadow:0 12px 30px #4b3b2009}
-svg{max-width:65%;width:205px}h2{font-size:22px;margin:12px 0 6px}p{color:#686865;margin:0 auto 26px;max-width:290px}
-button{color:white;background:#292925;border:none;font:600 14px system-ui;border-radius:10px;padding:13px 20px;cursor:pointer}
-button:disabled{opacity:.6;cursor:progress}button:hover{background:#41413d}
-.online{--accent:#238269;--wash:#e4f8ef}.online .plug{transform:translateX(-20px)}.online .socket{transform:translateX(20px)}.online svg>path{display:none}
+:root {
+  color-scheme: light dark;
+  --bg: #f6f8fb;
+  --card: white;
+  --ink: #0f1b2d;
+  --muted: #5a6a82;
+  --nav: #3a4b66;
+  --line: #dfe5ee;
+  --shade: #0f1b2d14;
+  --accent: #fa7033;
+  --wash: #fff2e8;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #0b1524;
+    --card: #17253b;
+    --ink: #f1f5fa;
+    --muted: #93a3ba;
+    --nav: #b8c4d6;
+    --line: #26364f;
+    --shade: #04091048;
+    --accent: #ff924d;
+    --wash: #503725;
+  }
+}
+* { box-sizing: border-box }
+body {
+  display: grid;
+  place-items: center;
+  margin: 0;
+  min-height: 100vh;
+  padding: 12px;
+  background: var(--bg);
+  color: var(--ink);
+  font: 14px/1.5 "IBM Plex Sans", "Segoe UI", system-ui, sans-serif;
+}
+article {
+  width: min(100%, 362px);
+  text-align: center;
+  padding: 24px 28px;
+  background: var(--card);
+  border-radius: 14px;
+  border: 1px solid var(--line);
+  box-shadow: 0 6px 22px var(--shade), 0 1px 3px var(--shade);
+}
+.art { display: block; width: 156px; max-width: 80%; margin: 0 auto 15px; color: var(--nav) }
+h2 { font-size: 18px; font-weight: 600; line-height: 24px; margin: 0; letter-spacing: -.25px }
+p { color: var(--muted); margin: 7px auto 20px }
+button {
+  background: #a3e635;
+  color: #020617;
+  font: inherit;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  border: none;
+  border-radius: 8px;
+  padding: 7px 13px;
+  min-height: 36px;
+  cursor: pointer;
+}
+button:disabled { opacity: .68; cursor: progress }
+button:hover { background: #96d831 }
+.online { --accent: #7dc22c; --wash: var(--bg) }
+.online .plug { transform: translate(-19px,-7px) }
+.online .socket { transform: translate(19px,7px) }
+.online .art>path { display: none }
+.online button { color: var(--ink); background: var(--bg); border: 1px solid var(--line) }
+@media (max-width:445px) {
+  article { padding: 20px 16px }
+  .art { width: 134px }
+  h2 { font-size: 17px }
+}
 </style>
 <article><svg class="art" viewBox="0 0 220 108" aria-hidden="true" fill="none" stroke="currentColor"
     stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
@@ -28,20 +97,27 @@ button:disabled{opacity:.6;cursor:progress}button:hover{background:#41413d}
     <path d="m103 32 5-12m7 18 10-7m-17 49-6 10m-3-18-8 7" stroke="var(--accent)" stroke-width="3.5"/>
   </svg>
 <div aria-live="polite"><h2>Связь прервана</h2><p>Сервер не отвечает. Проверьте подключение к интернету.</p></div>
-<button>Повторить попытку</button></article>
+<button>
+  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+       stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+    <path d="M3 4v6h6M3 10a9 9 0 1 1 1 7" />
+  </svg>
+  <span>Повторить попытку</span>
+</button></article>
 <script>
 const button = document.querySelector("button");
+const label = button.querySelector("span");
 function show(state) {
   const connecting = state === "connecting", online = state === "online";
   document.body.className = state;
   if (state === "offline") {
     document.querySelector("h2").textContent="Связь прервана";
     document.querySelector("p").textContent="Сервер не отвечает. Проверьте подключение к интернету.";
-    button.textContent="Повторить попытку"; return;
+    label.textContent="Повторить попытку"; return;
   }
   document.querySelector("h2").textContent = online ? "Связь восстановлена" : "Подключаемся…";
   document.querySelector("p").textContent = online ? "Сервер снова доступен. Можно продолжить работу." : "Проверяем связь с сервером. Подождите пару секунд.";
-  button.textContent = online ? "Начать заново" : "Подключение…";
+  label.textContent = online ? "Начать заново" : "Подключение…";
   button.disabled = connecting;
 }
 button.onclick = () => {

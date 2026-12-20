@@ -30,6 +30,48 @@ export type Bundle = Record<string, string>;
 export const common: Project = { appId: "common", name: "Общее", installationId: null, iconUrl: null };
 export const projectKey = (p: Project) => [p.appId, p.installationId].filter(Boolean).join("@");
 
+export type Group = { project: Project; cards: Card[] };
+
+// Keep saved work accessible when an app leaves the directory or Core is offline.
+export function groupCatalog(catalog: Catalog): Group[] {
+  const shared: Group = { project: common, cards: [] };
+  const groups = new Map<string, Group>();
+  for (const project of catalog.projects ?? []) {
+    if (project.appId !== "common") groups.set(projectKey(project), { project, cards: [] });
+  }
+  for (const card of catalog.items) {
+    const key = projectKey(card.project);
+    const group = key === "common" ? shared : groups.get(key);
+    if (group) group.cards.push(card);
+    else groups.set(key, { project: card.project, cards: [card] });
+  }
+  return [
+    shared,
+    ...Array.from(groups.values()).sort((a, b) => a.project.name.localeCompare(b.project.name, "ru")),
+  ];
+}
+
+export function matchesCard(card: Card, query: string) {
+  const term = query.trim().toLowerCase();
+  return [card.title, ...card.screens].some((value) => value.toLowerCase().includes(term));
+}
+
+export function filterGroups(groups: Group[], query: string, onlyWithCards: boolean) {
+  const term = query.trim().toLowerCase();
+  const result: Group[] = [];
+  for (const group of groups) {
+    if (onlyWithCards && !group.cards.length && group.project.appId !== "common") continue;
+    if (group.project.name.toLowerCase().includes(term)) result.push(group);
+    else {
+      const cards = group.cards.filter((card) => matchesCard(card, term));
+      if (cards.length) result.push({ project: group.project, cards });
+    }
+  }
+  return result;
+}
+
+export const projectLink = (key: string) => "/?project=" + encodeURIComponent(key);
+
 export function selectVersion(item: Mockup, number?: number) {
   return item.versions.find((v) => v.number === (number ?? item.main ?? item.versions.at(-1)?.number));
 }
