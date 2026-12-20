@@ -1,0 +1,4 @@
+interface:
+  display_name: "Mockups"
+  short_description: "Publish and refine interactive Hosty mockups"
+  default_prompt: "Use $mockups to prepare an interactive UI prototype for review in chat."
