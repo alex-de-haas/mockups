@@ -1,6 +1,17 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { selectVersion, selection, versionLink, localPath, variantsLabel } from "../web/model.ts";
+import {
+  selectVersion,
+  selection,
+  versionLink,
+  localPath,
+  variantsLabel,
+  groupCatalog,
+  filterGroups,
+  projectKey,
+  projectLink,
+  common,
+} from "../web/model.ts";
 
 const screens = [
   { id: "list", path: "index.html", states: [] },
@@ -15,6 +26,45 @@ const screens = [
 ];
 const version = { number: 5, meta: { screens } };
 const item = { main: 3, versions: [{ ...version, number: 3 }, version] };
+
+const app = { appId: "test.editor", name: "Редактор", installationId: "current" };
+const old = { ...app, installationId: "old", name: "Архив" };
+const empty = { appId: "test.empty", name: "Пустой" };
+const items = [
+  { project: common, title: "Вход", screens: [] },
+  { project: old, title: "Файл", screens: ["Экспорт"] },
+  { project: { ...app, name: "Прежнее имя" }, title: "Документ", screens: ["Импорт"] },
+  { project: app, title: "Панель", screens: [] },
+];
+
+test("the navigator separates installations, uses current names and retains saved cards offline", () => {
+  const groups = groupCatalog({ projects: [empty, app], items });
+  assert.deepEqual(
+    groups.map((g) => g.project),
+    [common, old, empty, app],
+  );
+  assert.deepEqual(
+    groups.map((g) => g.cards.length),
+    [1, 1, 0, 2],
+  );
+  assert.deepEqual(
+    groupCatalog({ projects: null, items }).flatMap((g) => g.cards),
+    items,
+  );
+  assert.equal(projectLink(projectKey(old)), "/?project=test.editor%40old");
+});
+
+test("filter matches a project, card or screen and can hide empty projects", () => {
+  const groups = groupCatalog({ projects: [empty, app], items });
+  assert.deepEqual(
+    filterGroups(groups, "", true).map((g) => g.project),
+    [common, old, app],
+  );
+  assert.deepEqual(filterGroups(groups, "  ИМПОРТ ", false)[0].cards, [items[2]]);
+  assert.deepEqual(filterGroups(groups, "докум", false)[0].cards, [items[2]]);
+  assert.deepEqual(filterGroups(groups, "редакт", false)[0].cards, items.slice(2));
+  assert.deepEqual(filterGroups(groups, "unknown", false), []);
+});
 
 test("a permanent URL follows the main version, before approval it opens the last option", () => {
   assert.equal(selectVersion(item).number, 3);

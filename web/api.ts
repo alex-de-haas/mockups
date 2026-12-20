@@ -1,13 +1,17 @@
 import { useEffect, useState } from "react";
 import { appFetch } from "@hosty-sdk/app/browser-auth";
 
-type RequestState<T> = { url: string; data?: T; error?: string };
+type RequestState<T> = { url?: string; data?: T; error?: string };
 
-export function useResource<T>(url: string, refresh = 0, mode: "snapshot" | "live" = "snapshot") {
+export function useResource<T>(url: string | undefined, refresh = 0, mode: "snapshot" | "live" = "snapshot") {
   const [state, set] = useState<RequestState<T>>({ url });
   useEffect(() => {
+    if (!url) {
+      set({});
+      return;
+    }
     let current: AbortController | undefined;
-    async function load() {
+    const load = async () => {
       current?.abort();
       const request = new AbortController();
       current = request;
@@ -29,18 +33,25 @@ export function useResource<T>(url: string, refresh = 0, mode: "snapshot" | "liv
       } catch {
         if (!signal.aborted) set({ url, error: "Нет связи с Mockups" });
       }
-    }
+    };
     // Returning from chat may change the selected version. Only refresh metadata
     // so the user's clicks survive if the current version is still present.
     function resume() {
       if (document.visibilityState === "visible") void load();
     }
+    function restore(event: PageTransitionEvent) {
+      if (event.persisted) void load();
+    }
     set({ url });
     void load();
-    if (mode === "live") document.addEventListener("visibilitychange", resume);
+    if (mode === "live") {
+      document.addEventListener("visibilitychange", resume);
+      window.addEventListener("pageshow", restore);
+    }
     return () => {
       current?.abort();
       document.removeEventListener("visibilitychange", resume);
+      window.removeEventListener("pageshow", restore);
     };
   }, [url, refresh, mode]);
   return state.url === url ? state : { url };

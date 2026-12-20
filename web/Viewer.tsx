@@ -1,33 +1,24 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {
-  ArrowLeft,
-  ChevronRight,
-  CircleHelp,
-  Copy,
   Check,
-  X,
+  ChevronDown,
+  ChevronRight,
   Layers,
-  PanelLeft,
-  RotateCcw,
+  Lightbulb,
+  Link2,
+  Maximize2,
+  Minimize2,
   Monitor,
+  PanelTop,
+  RotateCcw,
   Smartphone,
   Tablet,
-  Maximize,
-  Minimize,
+  X,
 } from "lucide-react";
 import { useResource } from "./api";
-import { Mark, Notice } from "./Gallery";
+import { Dialog, IconButton, Notice, Popup } from "./controls";
 import { buildFrame } from "./frame";
-import {
-  localPath,
-  projectKey,
-  selection,
-  selectVersion,
-  versionLink,
-  type Bundle,
-  type Mockup,
-  type Version,
-} from "./model";
+import { localPath, selection, versionLink, type Bundle, type Mockup, type Version } from "./model";
 
 function Prototype({ files, start, title }: { files: Bundle; start: string; title: string }) {
   const iframe = useRef<HTMLIFrameElement>(null);
@@ -114,253 +105,232 @@ function Share({ href }: { href: string }) {
     }
   }
   return (
-    <div className="relative">
-      <button className="button" onClick={copy} aria-live="polite">
-        {message === "ok" ? <Check /> : <Copy />}
-        {message === "ok" ? "Готово" : "Ссылка"}
+    <>
+      <button
+        className="button outline-button link"
+        onClick={copy}
+        aria-live="polite"
+        title="Ссылка на текущий вариант"
+        aria-label={message === "ok" ? "Ссылка скопирована" : "Ссылка на текущий вариант"}
+      >
+        {message === "ok" ? <Check /> : <Link2 />}
+        <span>{message === "ok" ? "Готово" : "Ссылка"}</span>
       </button>
       {message === "manual" && (
-        <div className="copy-box">
-          <input
-            readOnly
-            aria-label="Ссылка на вариант"
-            value={url}
-            autoFocus
-            onFocus={(e) => e.target.select()}
-          />
-          <button className="icon" aria-label="Закрыть ссылку" onClick={() => setMessage(undefined)}>
-            <X />
-          </button>
-        </div>
+        <Dialog title="Ссылка на вариант" onClose={() => setMessage(undefined)}>
+          <header className="bar">
+            <h2 className="flex-1">Ссылка на вариант</h2>
+            <IconButton label="Закрыть ссылку" onClick={() => setMessage(undefined)}>
+              <X />
+            </IconButton>
+          </header>
+          <div className="dialog-body">
+            <p>Скопируйте ссылку вручную.</p>
+            <input
+              className="search"
+              readOnly
+              aria-label="Ссылка на вариант"
+              value={url}
+              ref={(field) => {
+                if (field) requestAnimationFrame(() => field.select());
+              }}
+              onFocus={(e) => e.currentTarget.select()}
+            />
+          </div>
+        </Dialog>
       )}
-    </div>
+    </>
   );
 }
 
-type ViewerProps = { id: string; number?: number; query: URLSearchParams; navigate: (path: string) => void };
-type Panel = "screens" | "versions";
 const sizes = [
   [0, "Вся ширина", Monitor],
-  [390, "390 px", Smartphone],
   [768, "768 px", Tablet],
+  [390, "390 px", Smartphone],
 ] as const;
 
-export function Viewer({ id, number, query, navigate }: ViewerProps) {
-  const [refresh, reload] = useState(0);
+type ViewerProps = {
+  item: Mockup;
+  version: Version;
+  query: URLSearchParams;
+  menu: ReactNode;
+  expanded: boolean;
+  onExpand: () => void;
+  navigate: (path: string) => void;
+};
+
+export function Viewer({ item, version, query, menu, expanded, onExpand, navigate }: ViewerProps) {
   const [reset, restart] = useState(0);
-  const [panel, setPanel] = useState<Panel>();
-  const [hidden, hide] = useState(false);
-  const [hint, explain] = useState(false);
   const [available, setAvailable] = useState(0);
   const stage = useRef<HTMLDivElement>(null);
-  const { data: item, error } = useResource<Mockup>("/api/mockups/" + id, refresh, "live");
   useEffect(() => {
-    if (!stage.current) return;
     const observer = new ResizeObserver(([entry]) => setAvailable(entry.contentRect.width));
-    observer.observe(stage.current);
+    observer.observe(stage.current!);
     return () => observer.disconnect();
-  }, [item, number]);
-  useEffect(() => {
-    function close(e: KeyboardEvent) {
-      if (e.key === "Escape") {
-        setPanel(undefined);
-        hide(false);
-        explain(false);
-      }
-    }
-    function restore(event: PageTransitionEvent) {
-      if (event.persisted) reload((n) => n + 1);
-    }
-    window.addEventListener("keydown", close);
-    window.addEventListener("pageshow", restore);
-    return () => {
-      window.removeEventListener("keydown", close);
-      window.removeEventListener("pageshow", restore);
-    };
   }, []);
-  if (!item)
-    return (
-      <div className="notice">
-        <Notice error={error} retry={() => reload((n) => n + 1)} />
-        {error && (
-          <a className="button" href="/">
-            В библиотеку
-          </a>
-        )}
-      </div>
-    );
-  const back = "/?project=" + encodeURIComponent(projectKey(item.project));
-  const version = selectVersion(item, number);
-  if (!version)
-    return (
-      <main className="notice">
-        <h1>Вариант v{number} удалён или недоступен</h1>
-        <a className="button" href={"/m/" + id}>
-          К текущему макету
-        </a>
-        <a href={back}>К проекту</a>
-      </main>
-    );
   const { screen, state, width } = selection(version, query);
   const screens = version.meta.screens;
   const variants = item.versions.filter((v) => v.number !== item.main);
-  const compare = item.versions.length > 1;
   const base = item.versions.find((v) => v.number === item.main);
-  const link = versionLink(id, version, query);
+  const link = versionLink(item.id, version, query);
+  const kind = item.main === version.number ? "Основная" : "Вариант";
+  const title = (
+    <>
+      <span className="kind">{kind} </span>v{version.number}
+    </>
+  );
   function change(v: Version, changes: Record<string, string> = {}) {
     const params = new URLSearchParams(query);
     for (const [key, value] of Object.entries(changes)) params.set(key, value);
-    setPanel(undefined);
-    navigate(versionLink(id, v, params));
+    navigate(versionLink(item.id, v, params));
   }
   const row = (v: Version) => (
-    <button key={v.number} aria-pressed={version.number === v.number} onClick={() => change(v)}>
+    <button className="option" key={v.number} aria-current={version === v} onClick={() => change(v)}>
       <b>v{v.number}</b>
-      <span>{v.label}</span>
+      <span className="flex-1">{v.label}</span>
+      {version === v && <Check />}
     </button>
   );
-  const toggle = (name: Panel) => {
-    hide(false);
-    setPanel(panel === name ? undefined : name);
-  };
   return (
-    <main className="viewer" data-hidden={hidden}>
-      <header className="bar">
-        <a href={back} aria-label="К проекту" className="back">
-          <ArrowLeft />
-          <Mark />
-          <span>Mockups</span>
-        </a>
-        <ChevronRight className="crumb" />
-        <a className="crumb truncate" href={back}>
-          {item.project.name}
-        </a>
-        <ChevronRight className="crumb" />
-        <h1 className="truncate">{item.title}</h1>
-        <span className="badge">
-          {item.main === version.number ? "Основная" : "Вариант"} v{version.number}
-        </span>
-        <div className="grow" />
-        {version.meta.hint && (
-          <button
-            className="icon"
-            title="Подсказка агента"
-            aria-label="Подсказка агента"
-            aria-expanded={hint}
-            onClick={() => explain(!hint)}
-          >
-            <CircleHelp />
-          </button>
-        )}
-        <Share key={link} href={link} />
-      </header>
-      {hint && version.meta.hint && (
-        <aside className="hint">
-          <b>Подсказка агента</b>
-          <p>{version.meta.hint}</p>
-        </aside>
+    <>
+      {!expanded && (
+        <header className="bar view-bar">
+          {menu}
+          <span className="crumb truncate">{item.project.name}</span>
+          <ChevronRight className="crumb" />
+          <h1 className="truncate flex-1" title={item.title}>
+            {item.title}
+          </h1>
+          {item.versions.length > 1 ? (
+            <Popup
+              className="pick"
+              label={kind + " v" + version.number + " · Выбрать версию"}
+              trigger={
+                <>
+                  <Layers />
+                  <span>{title}</span>
+                  <ChevronDown />
+                </>
+              }
+            >
+              {base && (
+                <>
+                  <h2 className="subhead">Основная</h2>
+                  {row(base)}
+                </>
+              )}
+              <h2 className="subhead">Варианты</h2>
+              {variants.map(row)}
+            </Popup>
+          ) : (
+            <span className="tag" title={kind + " v" + version.number}>
+              {title}
+            </span>
+          )}
+          {version.meta.hint && (
+            <Popup label="Подсказка агента" className="icon" trigger={<Lightbulb />}>
+              <h2 className="subhead">Подсказка агента</h2>
+              <p>{version.meta.hint}</p>
+            </Popup>
+          )}
+          <Share key={link} href={link} />
+        </header>
       )}
-      <div className="workbench">
-        {panel && (
-          <button aria-label="Закрыть панель" className="shade" onClick={() => setPanel(undefined)} />
-        )}
-        {screens.length > 1 && (
-          <aside className="panel" data-open={panel === "screens"}>
-            <h2 className="section-title">Экраны</h2>
+      <div className="toolbar">
+        {!expanded && screens.length > 1 && (
+          <Popup
+            label={"Выбрать экран · " + screen.title}
+            className="pick screen"
+            trigger={
+              <>
+                <PanelTop />
+                <span className="truncate">{screen.title}</span>
+                <ChevronDown />
+              </>
+            }
+          >
+            <h2 className="subhead">Экраны</h2>
             {screens.map((s) => (
               <button
                 key={s.id}
-                aria-pressed={screen === s}
+                className="option"
+                aria-current={screen === s}
                 onClick={() => change(version, { screen: s.id, state: "" })}
               >
-                {s.title}
+                <PanelTop />
+                <span className="flex-1">{s.title}</span>
+                {screen === s && <Check />}
               </button>
             ))}
-          </aside>
+          </Popup>
         )}
-        <section className="viewer-body" aria-label="Просмотр макета">
-          <div className="toolbar">
-            {screens.length > 1 && (
-              <button className="icon compact" aria-label="Экраны" onClick={() => toggle("screens")}>
-                <PanelLeft />
-              </button>
-            )}
-            {compare && (
-              <button className="icon compact" aria-label="Варианты" onClick={() => toggle("versions")}>
-                <Layers />
-              </button>
-            )}
-            <div className="toggle" role="group" aria-label="Ширина">
-              {sizes.map(([size, name, Icon]) => (
-                <button
-                  key={size}
-                  title={name}
-                  aria-label={name}
-                  aria-pressed={width === size}
-                  onClick={() => change(version, { width: String(size) })}
-                >
-                  <Icon />
-                  <span>{name}</span>
-                </button>
-              ))}
-            </div>
-            <button
-              className="icon"
-              title="Сбросить"
-              aria-label="Сбросить"
-              onClick={() => restart(reset + 1)}
-            >
-              <RotateCcw />
-            </button>
-            <button
-              className="icon"
-              title="Развернуть макет"
-              aria-label="Развернуть макет"
-              aria-pressed={hidden}
-              onClick={() => hide(!hidden)}
-            >
-              {hidden ? <Minimize /> : <Maximize />}
-            </button>
-          </div>
-          <div className="stage" ref={stage}>
-            <div
-              className="sheet"
-              style={{
-                width: width || "100%",
-                zoom: available && width ? Math.min(1, available / width) : 1,
-              }}
-            >
-              <Canvas item={item} version={version} start={state?.path ?? screen.path} reset={reset} />
-            </div>
-          </div>
-          {screen.states.length > 0 && (
-            <footer>
-              <span>Состояние</span>
-              {screen.states.map((s) => (
-                <button
-                  key={s.id}
-                  aria-pressed={s === state}
-                  onClick={() => change(version, { state: s.id })}
-                >
-                  {s.title}
-                </button>
-              ))}
-            </footer>
-          )}
-        </section>
-        {compare && (
-          <aside className="panel right" data-open={panel === "versions"}>
-            {base && (
+        {!expanded && state && (
+          <Popup
+            label={"Состояние · " + state.title}
+            className="pick state"
+            trigger={
               <>
-                <h2 className="section-title">Основная</h2>
-                {row(base)}
+                <Layers />
+                <span className="truncate">{state.title}</span>
+                <ChevronDown />
               </>
-            )}
-            <h2 className="section-title">Варианты</h2>
-            {variants.map(row)}
-          </aside>
+            }
+          >
+            <h2 className="subhead">Состояние</h2>
+            {screen.states.map((s) => (
+              <button
+                key={s.id}
+                className="option"
+                aria-current={s === state}
+                onClick={() => change(version, { state: s.id })}
+              >
+                <span className="flex-1">{s.title}</span>
+                {s === state && <Check />}
+              </button>
+            ))}
+          </Popup>
         )}
+        <div className="sizes" role="group" aria-label="Ширина макета">
+          {sizes.map(([size, name, Icon]) => (
+            <button
+              key={size}
+              className="button"
+              title={name}
+              aria-label={name}
+              aria-pressed={width === size}
+              onClick={() => change(version, { width: String(size) })}
+            >
+              <Icon />
+              <span>{name}</span>
+            </button>
+          ))}
+        </div>
+        <div className="separator" />
+        <IconButton
+          label="Сбросить макет"
+          onClick={() => {
+            restart((n) => n + 1);
+            change(version, { screen: "", state: "" });
+          }}
+        >
+          <RotateCcw />
+        </IconButton>
+        <IconButton
+          label={expanded ? "Вернуть панели" : "Развернуть макет"}
+          aria-pressed={expanded}
+          onClick={onExpand}
+        >
+          {expanded ? <Minimize2 /> : <Maximize2 />}
+        </IconButton>
       </div>
-    </main>
+      <div className="stage" ref={stage}>
+        <div
+          className="sheet"
+          style={{ width: width || "100%", zoom: available && width ? Math.min(1, available / width) : 1 }}
+        >
+          <Canvas item={item} version={version} start={state?.path ?? screen.path} reset={reset} />
+        </div>
+      </div>
+    </>
   );
 }
