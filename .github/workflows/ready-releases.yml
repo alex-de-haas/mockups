@@ -283,4 +283,4 @@ jobs:
         env:
           HOSTY_RELEASE_VALIDATOR: ${{ github.workspace }}/.hosty-validator/apps/core/tests/Haas.Hosty.ReleaseValidation/bin/Release/net10.0/Haas.Hosty.ReleaseValidation.dll
           GH_TOKEN: ${{ github.token }}
-        run: node ".hosty-publisher/scripts/releases/publish.mjs"
+        run: node scripts/publish.mjs
